@@ -57,15 +57,16 @@ object BackupOps {
         includeNativeArchive: Boolean,
     ): BackupPayload = withContext(Dispatchers.IO) {
         var archiveB64 = ""
-        if (includeNativeArchive && nativeBackup != null) {
-            archiveB64 = runCatching {
+        if (includeNativeArchive) {
+            checkNotNull(nativeBackup) { "Chat storage unavailable. Retry the backup after opening Playground." }
+            archiveB64 = run {
                 val file = nativeBackup.createBackup(includeDatabase = true, includeFiles = false)
                 try {
                     Base64.getEncoder().encodeToString(file.readBytes())
                 } finally {
                     file.delete()
                 }
-            }.getOrDefault("")
+            }
         }
         BackupPayload(
             version = 2,
@@ -139,6 +140,7 @@ object BackupOps {
         return try {
             val payload = buildPayload(context, records, prefs, nativeBackup, includeNativeArchive)
             val encrypted = encrypt(payload, password)
+            check(decrypt(encrypted, password) == payload) { "Backup verification failed" }
             val message = saveEncrypted(context, prefs, encrypted)
             prefs.backupLastSuccess = System.currentTimeMillis()
             prefs.backupLastStatus = message
@@ -318,7 +320,7 @@ class BackupWorker(private val context: Context, params: WorkerParameters) : Cor
                 val nativeBackup = runCatching {
                     org.koin.core.context.GlobalContext.get().get<BackupManager>()
                 }.getOrNull()
-                val payload = BackupOps.buildPayload(context, records, prefs, nativeBackup, includeNativeArchive = nativeBackup != null)
+                val payload = BackupOps.buildPayload(context, records, prefs, nativeBackup, includeNativeArchive = true)
                 val encrypted = BackupOps.encrypt(payload, password)
                 val message = BackupOps.saveEncrypted(context, prefs, encrypted)
                 prefs.backupLastSuccess = System.currentTimeMillis()

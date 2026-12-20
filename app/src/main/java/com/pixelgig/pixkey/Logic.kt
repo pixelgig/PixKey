@@ -59,8 +59,8 @@ val PKJson: Json = Json {
     explicitNulls = false
 }
 
-val APP_VERSION_NAME = "0.4.3"
-val APP_VERSION_CODE = 207
+val APP_VERSION_NAME = "0.4.4"
+val APP_VERSION_CODE = 208
 
 @Serializable
 data class CredentialRecord(
@@ -1354,3 +1354,4 @@ fun aesGcmOpen(key: ByteArray, sealed: String, aad: String = "pixkey-prefs"): St
 
 fun parseReminderOffsets(raw: String): List<Int> =
     raw.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..3650 }.distinct().sortedDescending()
+

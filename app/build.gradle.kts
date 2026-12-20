@@ -26,8 +26,8 @@ android {
         applicationId = "com.pixelgig.pixkey"
         minSdk = 30
         targetSdk = 37
-        versionCode = 207
-        versionName = "0.4.3"
+        versionCode = 208
+        versionName = "0.4.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -81,9 +81,9 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = null // Sign externally with the PixKey certificate lineage.
             optimization {
-                enable = true
+                enable = false
             }
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
