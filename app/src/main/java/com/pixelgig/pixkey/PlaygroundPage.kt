@@ -42,12 +42,19 @@ fun PlaygroundScreen(controller: PixController) {
         runCatching { Uuid.parse(controller.playgroundConversationId) }.getOrElse { Uuid.random() }
     }
 
-    // Keep the native chat store synced with the active Vault credential when available.
+    // Keep the native chat store synced with all enabled Vault credentials (and prioritize the active one).
     LaunchedEffect(controller.playgroundCredentialId, controller.playgroundModelId, controller.records) {
-        val credId = controller.playgroundCredentialId ?: return@LaunchedEffect
-        val record = controller.records.firstOrNull { it.id == credId && it.enabled } ?: return@LaunchedEffect
+        val credId = controller.playgroundCredentialId
+        val selected = if (credId != null) controller.records.firstOrNull { it.id == credId && it.enabled } else null
         runCatching {
-            NativeBridge.syncRecordToNative(controller.settingsStore, record)
+            NativeBridge.syncAllRecordsToNative(controller.settingsStore, controller.records)
+            if (selected != null) {
+                NativeBridge.syncRecordToNative(
+                    controller.settingsStore,
+                    selected,
+                    forceModel = controller.playgroundModelId.takeIf { it.isNotBlank() },
+                )
+            }
         }
     }
 
@@ -74,10 +81,11 @@ fun PlaygroundScreen(controller: PixController) {
                     is Screen.SettingPreferences -> controller.openNativeScreen("preferences")
                     is Screen.Extensions -> controller.openNativeScreen("extensions")
                     is Screen.Log -> controller.openNativeScreen("logs")
-                    is Screen.ImageGen -> controller.openNativeScreen("media")
+                    is Screen.ImageGen -> controller.openNativeScreen("imagegen")
+                    is Screen.MediaCreation -> controller.openNativeScreen("mediacreation")
                     is Screen.Favorite -> controller.openNativeScreen("favorites")
-                    is Screen.Stats -> controller.requestedTab = "Dashboard"
-                    else -> controller.requestedTab = "Settings"
+                    is Screen.Stats -> controller.openNativeScreen("stats")
+                    else -> Unit
                 }
             },
         )

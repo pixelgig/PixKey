@@ -139,11 +139,6 @@
       </intent-filter>
 
       <intent-filter>
-        <action android:name="com.pixelgig.pixkey.action.TRANSLATE" />
-        <category android:name="android.intent.category.DEFAULT" />
-      </intent-filter>
-
-      <intent-filter>
         <action android:name="com.pixelgig.pixkey.action.MEDIA_CREATION" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>

@@ -348,26 +348,26 @@ private fun VaultEditor(
     onSave: (CredentialRecord) -> Unit,
 ) {
     val originalDetails = remember { original?.let { parseDetails(it.details) } ?: CredentialDetails() }
-    var provider by remember { mutableStateOf(original?.provider.orEmpty()) }
-    var label by remember { mutableStateOf(original?.label.orEmpty()) }
-    var email by remember { mutableStateOf(original?.email.orEmpty()) }
-    var apiKey by remember { mutableStateOf(if (rotating) "" else original?.apiKey.orEmpty()) }
-    var apiFormat by remember { mutableStateOf(original?.apiFormat?.takeIf { it.isNotBlank() } ?: originalDetails.apiFormat.ifBlank { "openai" }) }
-    var baseUrl by remember { mutableStateOf(originalDetails.url.ifBlank { presets[original?.provider].orEmpty() }) }
-    var headers by remember { mutableStateOf(originalDetails.headers) }
-    var dashboardUrl by remember { mutableStateOf(original?.dashboardUrl.orEmpty()) }
-    var plan by remember { mutableStateOf(original?.plan.orEmpty()) }
-    var modelIds by remember { mutableStateOf((originalDetails.models + original?.modelIds?.split(',', '\n')?.map { it.trim() }.orEmpty()).filter { it.isNotBlank() }.distinct().joinToString("\n")) }
-    var preferredModel by remember { mutableStateOf(originalDetails.model) }
-    var tags by remember { mutableStateOf(original?.tags.orEmpty()) }
-    var notes by remember { mutableStateOf(original?.notes.orEmpty()) }
-    var agents by remember { mutableStateOf(original?.agents.orEmpty()) }
-    var expiry by remember { mutableStateOf(if (rotating) original?.expiry.orEmpty() else original?.expiry.orEmpty()) }
-    var reminders by remember { mutableStateOf(originalDetails.reminders.joinToString(",")) }
-    var poolId by remember { mutableStateOf(original?.poolId.orEmpty()) }
-    var favorite by remember { mutableStateOf(original?.favorite ?: false) }
-    var enabled by remember { mutableStateOf(original?.enabled ?: true) }
-    var pinned by remember { mutableStateOf(original?.pinned ?: false) }
+    var provider by rememberSaveable { mutableStateOf(original?.provider.orEmpty()) }
+    var label by rememberSaveable { mutableStateOf(original?.label.orEmpty()) }
+    var email by rememberSaveable { mutableStateOf(original?.email.orEmpty()) }
+    var apiKey by rememberSaveable { mutableStateOf(if (rotating) "" else original?.apiKey.orEmpty()) }
+    var apiFormat by rememberSaveable { mutableStateOf(original?.apiFormat?.takeIf { it.isNotBlank() } ?: originalDetails.apiFormat.ifBlank { "openai" }) }
+    var baseUrl by rememberSaveable { mutableStateOf(originalDetails.url.ifBlank { presets[original?.provider].orEmpty() }) }
+    var headers by rememberSaveable { mutableStateOf(originalDetails.headers) }
+    var dashboardUrl by rememberSaveable { mutableStateOf(original?.dashboardUrl.orEmpty()) }
+    var plan by rememberSaveable { mutableStateOf(original?.plan.orEmpty()) }
+    var modelIds by rememberSaveable { mutableStateOf((originalDetails.models + original?.modelIds?.split(',', '\n')?.map { it.trim() }.orEmpty()).filter { it.isNotBlank() }.distinct().joinToString("\n")) }
+    var preferredModel by rememberSaveable { mutableStateOf(originalDetails.model) }
+    var tags by rememberSaveable { mutableStateOf(original?.tags.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(original?.notes.orEmpty()) }
+    var agents by rememberSaveable { mutableStateOf(original?.agents.orEmpty()) }
+    var expiry by rememberSaveable { mutableStateOf(original?.expiry.orEmpty()) }
+    var reminders by rememberSaveable { mutableStateOf(originalDetails.reminders.joinToString(",")) }
+    var poolId by rememberSaveable { mutableStateOf(original?.poolId.orEmpty()) }
+    var favorite by rememberSaveable { mutableStateOf(original?.favorite ?: false) }
+    var enabled by rememberSaveable { mutableStateOf(original?.enabled ?: true) }
+    var pinned by rememberSaveable { mutableStateOf(original?.pinned ?: false) }
     val quotas = remember { mutableStateListOf<QuotaSpec>().apply { addAll(originalDetails.quotas) } }
     var error by remember { mutableStateOf("") }
     var showKey by remember { mutableStateOf(false) }

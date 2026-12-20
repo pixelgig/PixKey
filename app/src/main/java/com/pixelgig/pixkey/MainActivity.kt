@@ -3,6 +3,7 @@ package com.pixelgig.pixkey
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +62,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var controller: PixController
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         controller = PixController(this, AppPrefs(this))
         if (intent.getBooleanExtra("pixkey_open_vault", false)) controller.requestedTab = "Vault"
@@ -316,9 +318,13 @@ fun PinPromptDialog(controller: PixController) {
 @Composable
 fun MainShell(controller: PixController) {
     var tab by rememberSaveable { mutableStateOf("Dashboard") }
+    var previousTab by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(controller.requestedTab) {
         controller.requestedTab?.let {
-            if (it in listOf("Dashboard", "Vault", "Playground", "Settings")) tab = it
+            if (it in listOf("Dashboard", "Vault", "Playground", "Settings") && it != tab) {
+                previousTab = tab
+                tab = it
+            }
             controller.requestedTab = null
         }
     }
@@ -329,7 +335,15 @@ fun MainShell(controller: PixController) {
         Triple("Playground", "▶", "Playground"),
         Triple("Settings", "⚙", "Settings"),
     )
-    BackHandler(enabled = tab != "Dashboard") { tab = "Dashboard" }
+    BackHandler(enabled = tab != "Dashboard") {
+        val backTarget = previousTab?.takeIf { it != tab }
+        if (backTarget != null) {
+            tab = backTarget
+            previousTab = null
+        } else {
+            tab = "Dashboard"
+        }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -373,7 +387,12 @@ fun MainShell(controller: PixController) {
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        val contentPadding = if (tab == "Playground") {
+            PaddingValues(bottom = padding.calculateBottomPadding())
+        } else {
+            padding
+        }
+        Box(Modifier.padding(contentPadding).fillMaxSize()) {
             val page: @Composable (String) -> Unit = { current ->
                 when (current) {
                     "Dashboard" -> DashboardScreen(controller)

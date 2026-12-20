@@ -146,10 +146,20 @@ fun ErrorCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val rawMessage = error.error.message ?: "Unknown error"
+                val smartHint = smartGatewayErrorHint(rawMessage)
+                if (smartHint != null) {
+                    Text(
+                        text = smartHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
                 Text(
-                    text = error.error.message ?: "Unknown error",
+                    text = rawMessage,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
+                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = if (smartHint != null) 0.72f else 0.8f),
+                    maxLines = if (smartHint != null) 3 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (error.solution == ChatErrorSolution.CheckFastModelSettings) {
@@ -209,5 +219,24 @@ fun ErrorCard(
                 )
             }
         }
+    }
+}
+
+private fun smartGatewayErrorHint(raw: String): String? {
+    val lower = raw.lowercase()
+    return when {
+        lower.contains("key limit exceeded") && lower.contains("$0.00") ->
+            "This API key has a \$0.00 spending limit set on the provider dashboard. Clear the limit or switch to another key/model."
+        lower.contains("key limit exceeded") ->
+            "This API key reached its spending limit on the provider dashboard. Raise the limit or switch models."
+        lower.contains("free-models-per-day") || (lower.contains("429") && lower.contains("daily")) ->
+            "Daily free-tier limit reached on this provider. Wait for reset or switch to another model/provider."
+        lower.contains("you need to sign in to use this model") ->
+            "This model requires a signed-in API key on that provider (not available anonymously). Pick a free/anonymous model or add a key."
+        lower.contains("authentication token is invalid") || lower.contains("invalid api key") ->
+            "API key rejected or endpoint mismatch. Check this provider's Base URL and API key in Vault."
+        lower.contains("rate limit") || lower.contains("429") ->
+            "Rate limited by the provider. Wait a moment or switch to another model."
+        else -> null
     }
 }

@@ -106,15 +106,21 @@ object NativeBridge {
     }
 
     /** Update the linked native chat provider after a vault credential edit or rotation. */
-    suspend fun syncRecordToNative(settingsStore: SettingsStore, record: CredentialRecord, now: Long = System.currentTimeMillis()): Uuid? {
+    suspend fun syncRecordToNative(
+        settingsStore: SettingsStore,
+        record: CredentialRecord,
+        forceModel: String? = null,
+        now: Long = System.currentTimeMillis(),
+    ): Uuid? {
         val d = parseDetails(record.details)
         val providerId = linkedNativeProviderUuid(record) ?: nativeProviderUuid(record)
-        val metaModel = d.model.ifBlank { d.models.firstOrNull().orEmpty() }
+        val metaModel = forceModel?.takeIf { it.isNotBlank() }
+            ?: d.model.ifBlank { d.models.firstOrNull().orEmpty() }
         var resultUuid: Uuid? = null
         settingsStore.update { s ->
             val existing = s.providers.firstOrNull { it.id == providerId }
             if (existing == null && record.apiKey.isBlank()) return@update s
-            val models = buildModels(existing?.models.orEmpty(), d, metaModel)
+            val models = buildModels(existing?.models.orEmpty(), d, metaModel, forceModel = forceModel)
             val provider: ProviderSetting.ApiKey = buildProvider(record, d, providerId, models, existing)
             val providers = if (existing == null) s.providers + provider else s.providers.map { if (it.id == providerId) provider else it }
             val targetModel = models.firstOrNull { it.modelId == metaModel } ?: models.firstOrNull()
@@ -122,8 +128,9 @@ object NativeBridge {
             s.copy(
                 providers = providers,
                 chatModelId = targetModel?.id ?: s.chatModelId,
+                fastModelId = targetModel?.id ?: s.fastModelId,
                 assistants = s.assistants.map { assistant ->
-                    if (assistant.id == s.assistantId && assistant.chatModelId != null && targetModel != null) {
+                    if (assistant.id == s.assistantId && targetModel != null) {
                         assistant.copy(chatModelId = targetModel.id)
                     } else assistant
                 },
@@ -132,8 +139,70 @@ object NativeBridge {
         return resultUuid
     }
 
+    /**
+     * Syncs all enabled Vault credentials (including anonymous/keyless HTTPS endpoints like Kilo)
+     * into [SettingsStore] so Playground always authenticates with the user's real entries.
+     */
+    suspend fun syncAllRecordsToNative(settingsStore: SettingsStore, records: List<CredentialRecord>) {
+        val usable = records.filter {
+            it.enabled && (it.apiKey.isNotBlank() || isValidHttpsUrl(it.baseUrl().trim()))
+        }
+        if (usable.isEmpty()) return
+        settingsStore.update { s ->
+            var providers = s.providers.map { p ->
+                // Never leave the legacy built-in trial provider enabled when real Vault entries exist.
+                if (p.id == com.pixelgig.pixkey.data.datastore.SEAN_AI_PROVIDER_ID && p is ProviderSetting.OpenAI) {
+                    p.copy(enabled = false, apiKey = "")
+                } else p
+            }
+            var firstPreferredModelId: Uuid? = null
+            for (record in usable) {
+                val d = parseDetails(record.details)
+                val providerId = linkedNativeProviderUuid(record) ?: nativeProviderUuid(record)
+                val existing = providers.firstOrNull { it.id == providerId }
+                val metaModel = d.model.ifBlank { d.models.firstOrNull().orEmpty() }
+                val models = buildModels(existing?.models.orEmpty(), d, metaModel)
+                val provider = buildProvider(record, d, providerId, models, existing)
+                providers = if (existing == null) providers + provider else providers.map { if (it.id == providerId) provider else it }
+                if (firstPreferredModelId == null) {
+                    firstPreferredModelId = (models.firstOrNull { it.modelId == metaModel } ?: models.firstOrNull())?.id
+                }
+            }
+            val currentIsUsable = providers.any { p ->
+                p.enabled && p is ProviderSetting.ApiKey &&
+                    (p.apiKey.isNotBlank() || isValidHttpsUrl(p.baseUrl)) &&
+                    p.models.any { it.id == s.chatModelId }
+            }
+            val targetModelId = if (currentIsUsable) s.chatModelId else (firstPreferredModelId ?: s.chatModelId)
+            val fastIsUsable = providers.any { p ->
+                p.enabled && p is ProviderSetting.ApiKey &&
+                    (p.apiKey.isNotBlank() || isValidHttpsUrl(p.baseUrl)) &&
+                    p.models.any { it.id == s.fastModelId }
+            }
+            s.copy(
+                providers = providers,
+                chatModelId = targetModelId,
+                fastModelId = if (fastIsUsable) s.fastModelId else targetModelId,
+                assistants = s.assistants.map { assistant ->
+                    if (assistant.id == s.assistantId) {
+                        val aCurrentOk = assistant.chatModelId != null && providers.any { p ->
+                            p.enabled && p is ProviderSetting.ApiKey &&
+                                (p.apiKey.isNotBlank() || isValidHttpsUrl(p.baseUrl)) &&
+                                p.models.any { it.id == assistant.chatModelId }
+                        }
+                        if (!aCurrentOk) assistant.copy(chatModelId = targetModelId) else assistant
+                    } else assistant
+                },
+            )
+        }
+    }
+
     private fun buildModels(existing: List<Model>, d: CredentialDetails, preferredModel: String, forceModel: String? = null): List<Model> {
-        val wanted = listOfNotNull(forceModel?.takeIf { it.isNotBlank() }, preferredModel.takeIf { it.isNotBlank() }, d.models.firstOrNull()).distinct()
+        val wanted = buildList {
+            forceModel?.takeIf { it.isNotBlank() }?.let(::add)
+            preferredModel.takeIf { it.isNotBlank() }?.let(::add)
+            d.models.filter { it.isNotBlank() }.take(200).forEach(::add)
+        }.distinct()
         val out = existing.toMutableList()
         for (modelId in wanted) {
             val current = out.firstOrNull { it.modelId == modelId }
@@ -170,19 +239,21 @@ object NativeBridge {
     ): ProviderSetting.ApiKey {
         val name = record.label.ifBlank { record.provider }
         val headers = parseCustomHeaders(d.headers).map { CustomHeader(it.first, it.second) }
-        val base = record.baseUrl()
-        return when (d.apiFormat.lowercase()) {
+        val base = record.baseUrl().trim()
+        val cleanKey = record.apiKey.trim()
+        val format = d.apiFormat.ifBlank { record.apiFormat }.lowercase()
+        return when (format) {
             "google" -> {
                 val old = existing as? ProviderSetting.Google ?: ProviderSetting.Google()
-                old.copy(id = providerId, name = name, enabled = record.enabled, apiKey = record.apiKey, baseUrl = "https://generativelanguage.googleapis.com/v1beta", models = models, customHeaders = headers)
+                old.copy(id = providerId, name = name, enabled = record.enabled, apiKey = cleanKey, baseUrl = "https://generativelanguage.googleapis.com/v1beta", models = models, customHeaders = headers)
             }
             "anthropic" -> {
                 val old = existing as? ProviderSetting.Claude ?: ProviderSetting.Claude()
-                old.copy(id = providerId, name = name, enabled = record.enabled, apiKey = record.apiKey, baseUrl = "https://api.anthropic.com/v1", models = models, customHeaders = headers)
+                old.copy(id = providerId, name = name, enabled = record.enabled, apiKey = cleanKey, baseUrl = "https://api.anthropic.com/v1", models = models, customHeaders = headers)
             }
             else -> {
                 val old = existing as? ProviderSetting.OpenAI ?: ProviderSetting.OpenAI()
-                old.copy(id = providerId, name = name, enabled = record.enabled, apiKey = record.apiKey, baseUrl = base.ifBlank { presets[record.provider] ?: presets["Custom"] ?: "https://api.openai.com/v1" }, models = models, customHeaders = headers)
+                old.copy(id = providerId, name = name, enabled = record.enabled, apiKey = cleanKey, baseUrl = base.ifBlank { presets[record.provider] ?: presets["Custom"] ?: "https://api.openai.com/v1" }, models = models, customHeaders = headers)
             }
         }
     }

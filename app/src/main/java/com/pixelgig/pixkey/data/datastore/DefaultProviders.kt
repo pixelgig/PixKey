@@ -26,8 +26,8 @@ val DEEPSEEK_PROVIDER_ID = Uuid.parse("f099ad5b-ef03-446d-8e78-7e36787f780b")
 /** Sean AI 内置提供商，推荐列表里也用同一个 id */
 val SEAN_AI_PROVIDER_ID = Uuid.parse("d8a0f36a-4b57-4d6d-9952-cf63bd2fc4e7")
 
-/** Sean AI 官方提供的公开体验 Key，网关侧做了免费限额，不支持余额查询 */
-internal val SEAN_AI_TRIAL_API_KEY = "c2stTmpNTnk1RUtLZFNTWWxNR05hSFhKN1NjczJmZDRLUEREYURmaHpjcmVDa0RhYW5J".base64Decode()
+/** Built-in trial key removed; users authenticate with their own Vault API keys. */
+internal val SEAN_AI_TRIAL_API_KEY = ""
 
 /** Sean AI 预置模型，按官方给的顺序排列 */
 internal val SEAN_AI_MODELS = listOf(

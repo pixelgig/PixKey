@@ -340,6 +340,9 @@ class RouteActivity : ComponentActivity() {
             pixkeyScreen == "preferences" -> Screen.SettingPreferences
             pixkeyScreen == "extensions" -> Screen.Extensions
             pixkeyScreen == "favorites" -> Screen.Favorite
+            pixkeyScreen == "stats" -> Screen.Stats
+            pixkeyScreen == "imagegen" -> Screen.ImageGen
+            pixkeyScreen == "mediacreation" -> Screen.MediaCreationSessions
             pixkeyScreen == "logs" -> Screen.Log
             pixkeyScreen == "chat" -> Screen.Chat(id = Uuid.random().toString())
             readBooleanPreference(IM_MODE_PREFERENCE, false) -> Screen.Home

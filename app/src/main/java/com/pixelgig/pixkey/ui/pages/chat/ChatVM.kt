@@ -309,10 +309,11 @@ class ChatVM(
         chatService.updateDraftConversationFolder(_conversationId, folderId)
     }
 
-    // 设置聊天模型
+    // 设置聊天模型 (Option A: also sync auto-title/fast model to the selected chat model)
     fun setChatModel(model: Model) {
         viewModelScope.launch {
             chatService.updateChatAssistant(_conversationId) { it.copy(chatModelId = model.id) }
+            settingsStore.update { it.copy(fastModelId = model.id) }
         }
     }
 

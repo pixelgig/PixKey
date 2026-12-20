@@ -207,6 +207,7 @@ class PixController(private val activity: FragmentActivity, val prefs: AppPrefs)
                 records = recs
                 usage = ev
                 withContext(Dispatchers.IO) { vault.syncMetadata(recs) }
+                runCatching { NativeBridge.syncAllRecordsToNative(settingsStore, recs) }
                 runCatching { rescheduleAlertsNow(activity) }
                 keyLost = false
                 unlocked = true
@@ -412,7 +413,7 @@ class PixController(private val activity: FragmentActivity, val prefs: AppPrefs)
     }
 
     fun onBackgrounded() {
-        if (!unlocked) return
+        if (!unlocked || !prefs.lockEnabled) return
         when (prefs.lockTimeout) {
             "immediate", "background" -> lock()
             "never" -> Unit
@@ -422,14 +423,17 @@ class PixController(private val activity: FragmentActivity, val prefs: AppPrefs)
                 lockJob = activity.lifecycleScope.launch {
                     val t = timeoutMillis() ?: return@launch
                     delay(t)
-                    if (unlocked) lock()
+                    if (unlocked && prefs.lockEnabled) lock()
                 }
             }
         }
     }
 
     fun onForegrounded() {
-        if (!unlocked) return
+        if (!unlocked || !prefs.lockEnabled) {
+            backgroundAt = 0L
+            return
+        }
         lockJob?.cancel()
         val t = timeoutMillis() ?: return
         if (backgroundAt > 0 && System.currentTimeMillis() - backgroundAt >= t) lock()
@@ -439,12 +443,12 @@ class PixController(private val activity: FragmentActivity, val prefs: AppPrefs)
 
     fun touch() {
         lastInteraction = System.currentTimeMillis()
-        if (!unlocked) return
+        if (!unlocked || !prefs.lockEnabled) return
         val t = timeoutMillis() ?: return
         idleJob?.cancel()
         idleJob = activity.lifecycleScope.launch {
             delay(t)
-            if (unlocked && System.currentTimeMillis() - lastInteraction >= t) lock()
+            if (unlocked && prefs.lockEnabled && System.currentTimeMillis() - lastInteraction >= t) lock()
         }
     }
 
@@ -635,8 +639,8 @@ class PixController(private val activity: FragmentActivity, val prefs: AppPrefs)
             message = "This credential is disabled. Enable it in Vault before using Playground."
             return
         }
-        if (record.apiKey.isBlank()) {
-            message = "This credential has no API key."
+        if (record.apiKey.isBlank() && !isValidHttpsUrl(record.baseUrl().trim())) {
+            message = "This credential has no API key or valid HTTPS base URL."
             return
         }
         selectPlaygroundModel(record, chosen)
@@ -644,7 +648,7 @@ class PixController(private val activity: FragmentActivity, val prefs: AppPrefs)
             runCatching {
                 val updatedDetails = parseDetails(record.details).copy(model = chosen)
                 val updated = record.copy(details = updatedDetails.encode(), updatedAt = System.currentTimeMillis())
-                NativeBridge.syncRecordToNative(settingsStore, updated)
+                NativeBridge.syncRecordToNative(settingsStore, updated, forceModel = chosen)
                 nativeSettings = settingsStore.settingsFlow.value
             }
         }
