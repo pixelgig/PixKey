@@ -1,93 +1,105 @@
 # PixKey
 
-**by PixelGig**
+**An open-source Android app for managing AI API keys, tracking quotas, and testing models. Built by PixelGig.**
 
-A private, native Android vault, usage dashboard, and AI chat Playground for your API keys.
+[Download the latest APK](https://github.com/pixelgig/PixKey/releases/latest) · [Visit PixKey](https://pixkey.pixelgig.top) · [Report an issue](https://github.com/pixelgig/PixKey/issues)
 
-PixKey keeps your API credentials encrypted on-device, tracks quotas and usage across providers, routes requests intelligently, and lets you chat directly with your stored keys inside a unified Material 3 interface — with zero analytics and no crash reporting.
+## Why we built PixKey
 
----
+Some AI providers show a new API key only once. You might be ready to connect one coding agent today, then need the same key for another tool next week. By then, the provider may only show you the last four characters.
 
-## Screenshots
+We ran into this while using several free AI providers. Saving keys in plain text felt risky. Regenerating a lost key meant figuring out which tools needed updating. Even with the right key in hand, we still had to open several dashboards to find out which models we could use and how much quota we had left.
+
+We built PixKey so you can save a key when you first see it, remember where you use it, and get a reminder before it expires. **Our goal is to make switching providers and tools easier while keeping you in control of your credentials.**
+
+## A first run with PixKey
+
+1. **Save a key in Vault.** Choose a provider or enter a custom base URL. Give the key a recognizable label, record the tools that use it, and add an expiry date if it has one. Allow notifications for reminders.
+2. **Check the Dashboard.** Refresh the model list, review provider health, and check available budgets and rate limits. Pin the models you use most.
+3. **Try a model in Playground.** Send a prompt with your saved key. You can pick a model manually or let routing choose one based on your preferences.
+4. **Connect a coding agent.** Preview a configuration with placeholders. If the destination needs the actual key, authenticate before exporting it.
 
 | Dashboard | Vault | Playground | Settings |
 |:---:|:---:|:---:|:---:|
-| ![PixKey Dashboard](docs/screenshots/dashboard.jpg) | ![PixKey Vault](docs/screenshots/vault.jpg) | ![PixKey Playground](docs/screenshots/playground.jpg) | ![PixKey Settings](docs/screenshots/settings.jpg) |
+| ![Token budget and providers](docs/screenshots/dashboard.jpg) | ![Saved API keys](docs/screenshots/vault.jpg) | ![Model chat](docs/screenshots/playground.jpg) | ![App preferences](docs/screenshots/settings.jpg) |
 
-> *Preview mockups generated to illustrate the PixKey UI theme and layout.*
+*These mockups illustrate the interface. The installed app may look different.*
 
----
+## What PixKey can do
 
-## Features
+### Manage credentials and exports
 
-- **Encrypted API Vault** — Stores credentials in SQLCipher protected by an Android Keystore-wrapped random key. Supports biometric, device credential, or custom app PIN lock, auto-lock timing, and automatic screenshot/screen-recording blocking (`FLAG_SECURE`) synced with app lock (with a manual toggle in Settings).
-- **Dashboard & Quotas** — Tracks token budgets, provider health checks, rate limits from live response headers, model capabilities/pricing (only when published by the provider), favorites, pinning, and custom ordering.
-- **Playground (Built-in Chat)** — Full-featured chat interface styled to match PixKey's live theme (`#00F5C4` mint on `#080B24` midnight navy, plus light, dark, AMOLED, Material You, and custom accents). Supports streaming responses, markdown & code rendering, attachments, conversation history & folders, favorites, image generation, MCP tools, web search, and speech/TTS.
-- **Smart Routing** — Manual, Balanced, Smartest, Fastest, Most reliable, and Custom weight routing modes using opt-in local metrics (first-token latency, throughput, tokens, reliability).
-- **Backups & Exports** — Encrypted vault backups and secret-safe configuration exports (`.env`, JSON, YAML, Bash, PowerShell, OpenCode, Cline, Roo Code, Continue, Aider, generic) with placeholder previews and fresh authentication for plaintext secrets.
-- **Categorized Settings** — Organized into **General**, **AI & Services**, **Privacy & Data**, and **About** (with Developer options). Appearance changes apply live without restarting.
-- **Web Server** — Optional local web access with manual start/stop and authenticated access.
-- **Privacy First** — Analytics and crash reporting are completely off. No account required. No side-by-side model comparison feature.
+Keep multiple accounts and keys organized with labels, tags, notes, and linked tools. Replace an expiring key while keeping its context. Android reminders omit provider names and secrets.
 
----
+Export configurations as `.env`, JSON, YAML, Bash, or PowerShell. Client presets include OpenCode, Cline, Roo Code, Continue, and Aider. When you rotate a key, update each external tool that still uses the old value.
 
-## Tech Stack
+### Understand your usage
 
-- **Language:** Kotlin (JDK 17)
-- **UI:** Jetpack Compose, Material 3 Expressive, Navigation 3
-- **State & Storage:** Room, SQLCipher, Android DataStore, Android Keystore, BiometricPrompt
-- **Networking:** OkHttp, kotlinx.serialization
-- **DI:** Koin
-- **Media & Images:** Coil 3
-- **Web UI:** React / TypeScript (pnpm 10)
+The Dashboard brings token budgets, provider health, and model information together. PixKey can read rate limits from supported response headers and display capabilities and pricing when providers publish them.
 
----
+**What you can see depends on the provider.** A published daily limit tells you the size of your allowance. To know how much remains after you use the same key in another app, PixKey needs usage or balance data from the provider. Local measurements alone cannot account for that activity.
 
-## Build Instructions
+### Chat and route requests
 
-### Prerequisites
-- JDK 17
-- Android SDK (build-tools, NDK, CMake)
-- Node.js + `pnpm` 10
+Playground supports streaming replies, Markdown, code blocks, attachments, conversation folders, and favorites. Depending on your provider and setup, you can also use image generation, web search, MCP tools, and speech.
 
-### Build
+Choose Manual, Balanced, Smartest, Fastest, Most reliable, or Custom routing. Opt-in local metrics include time to first token, throughput, token use, and reliability.
 
-From the `PixKey/` directory:
+### Make the app yours
 
-1. Install web UI dependencies:
-   ```bash
-   cd web-ui && pnpm install --frozen-lockfile && cd ..
-   ```
-2. Build the `arm64-v8a` debug APK:
-   ```powershell
-   .\gradlew.bat :app:assembleGithubDebug -PonlyArm64=true --max-workers=1 --no-configuration-cache --console=plain
-   ```
-   Output:
-   `app/build/outputs/apk/github/debug/app-github-debug.apk`
+Choose light, dark, AMOLED, system colors, or a custom accent. Adjust text size and layout density without restarting. For access from a computer, start the optional authenticated web server on your phone and stop it when you finish.
 
-To build all ABIs and a universal APK, omit `-PonlyArm64=true`.
+## Privacy and recovery
 
----
+- **On your device.** PixKey encrypts the vault with SQLCipher. Android Keystore protects the key used to unlock that database. You can enable biometrics, device credentials, or an app PIN and choose when the app locks.
+- **On screen and in the clipboard.** App lock enables screen capture protection by default. You can adjust it under **Settings → Privacy & lock**. PixKey marks copied secrets as sensitive and attempts to clear them after 30 seconds when Android permits.
+- **When you connect.** PixKey requires no PixKey account and has analytics and crash reporting disabled. Your chosen providers receive requests and the credentials needed to process them. Their pricing and data policies apply.
+- **Before changing phones or uninstalling.** Create a password-protected backup, include chats if you need them, and verify that you can restore it before removing the original installation. Keep your backup password separately. Configuration exports containing real keys are plaintext.
 
-## Project Structure
+## Build from source
 
-- `app/src/main/java/com/pixelgig/pixkey/` — PixKey application, shell, Dashboard, Vault, Playground, Settings, Backup, Alerts, Providers, Routing, and embedded chat UI.
-- `ai/` — Provider client implementations (OpenAI-compatible, Anthropic, Google Gemini, etc.).
-- `web-ui/` & `web/` — Local authenticated web client.
-- `search/`, `speech/`, `mediagen/`, `mcp` — Optional chat services and tool integrations.
-- `workspace/`, `terminal/` — Local workspace and terminal modules.
+PixKey supports Android 11 and newer. Check the [release notes](https://github.com/pixelgig/PixKey/releases) for the architectures included in each published build.
 
----
+You'll need JDK 17, the Android SDK with Build Tools, NDK and CMake, Node.js, and pnpm 10. Use the Gradle wrapper included in the repository.
 
-## Security & Privacy
+From the repository root, install the web client dependencies.
 
-- API keys are encrypted at rest with SQLCipher and an Android Keystore-wrapped key.
-- Copying keys or exporting plaintext requires fresh authentication.
-- Clipboard entries containing secrets are marked sensitive and cleared after 30 seconds when Android allows.
-- No telemetry, analytics, or crash-reporting SDKs are active.
+```sh
+pnpm --dir web-ui install --frozen-lockfile
+```
 
----
+Build the ARM64 debug APK on Windows with PowerShell.
 
-## License
+```powershell
+.\gradlew.bat :app:assembleGithubDebug -PonlyArm64=true --max-workers=1 --no-configuration-cache --console=plain
+```
 
-PixKey is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [LICENSE](LICENSE) and [LICENSE-PixKey](LICENSE-PixKey) for full license terms and copyright notices.
+On Linux or macOS, use the Unix wrapper.
+
+```sh
+./gradlew :app:assembleGithubDebug -PonlyArm64=true --max-workers=1 --no-configuration-cache --console=plain
+```
+
+The ARM64 build writes to `app/build/outputs/apk/github/debug/app-github-debug.apk`. Omit `-PonlyArm64=true` to build the configured architecture variants and a universal APK.
+
+## Codebase
+
+PixKey uses Kotlin, Jetpack Compose, Material 3 Expressive, and Navigation 3. Room, SQLCipher, DataStore, Android Keystore, and BiometricPrompt handle storage and authentication. Other core libraries include OkHttp, kotlinx.serialization, Koin, and Coil 3.
+
+| Directory | What you'll find |
+|---|---|
+| [app](app/src/main/java/com/pixelgig/pixkey/) | Dashboard, Vault, Playground, settings, routing, backups, and reminders |
+| [ai](ai/) | Provider clients, including OpenAI-compatible APIs, Anthropic, and Google Gemini |
+| [web-ui](web-ui/) and [web](web/) | React and TypeScript browser client and embedded web server |
+| [search](search/), [speech](speech/), and [mediagen](mediagen/) | Search, voice, and media integrations |
+| [workspace](workspace/) and [terminal](terminal/) | Workspace and terminal support |
+
+## Contributing
+
+When [reporting a bug](https://github.com/pixelgig/PixKey/issues), include your Android version, PixKey version, and steps to reproduce it. Use dummy credentials in examples and remove API keys, authorization headers, and private conversations from screenshots and logs.
+
+## Credits and license
+
+PixKey is an independent fork of [RikkaHub](https://github.com/rikkahub/rikkahub). We thank its contributors for the Android chat client and provider integrations that PixKey builds on.
+
+PixKey is distributed under the **GNU Affero General Public License v3.0**. See [LICENSE](LICENSE) and [LICENSE-PixKey](LICENSE-PixKey) for license terms and notices.
