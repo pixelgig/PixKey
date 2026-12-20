@@ -8,6 +8,16 @@ PixKey keeps your API credentials encrypted on-device, tracks quotas and usage a
 
 ---
 
+## Screenshots
+
+| Dashboard | Vault | Playground | Settings |
+|:---:|:---:|:---:|:---:|
+| ![PixKey Dashboard](docs/screenshots/dashboard.jpg) | ![PixKey Vault](docs/screenshots/vault.jpg) | ![PixKey Playground](docs/screenshots/playground.jpg) | ![PixKey Settings](docs/screenshots/settings.jpg) |
+
+> *Preview mockups generated to illustrate the PixKey UI theme and layout.*
+
+---
+
 ## Features
 
 - **Encrypted API Vault** — Stores credentials in SQLCipher protected by an Android Keystore-wrapped random key. Supports biometric, device credential, or custom app PIN lock, auto-lock timing, and automatic screenshot/screen-recording blocking (`FLAG_SECURE`) synced with app lock (with a manual toggle in Settings).
