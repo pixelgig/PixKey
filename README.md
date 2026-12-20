@@ -1,8 +1,24 @@
+<div align="center">
+
+<img src="web-ui/public/pixkey.svg" width="104" height="104" alt="PixKey logo">
+
 # PixKey
 
-**An open-source Android app for managing AI API keys, tracking quotas, and testing models. Built by PixelGig.**
+**Manage AI API keys, track provider quotas, and test models on Android.**  
+Open source · Built by [PixelGig](https://pixkey.pixelgig.top)
 
-[Download the latest APK](https://github.com/pixelgig/PixKey/releases/latest) · [Visit PixKey](https://pixkey.pixelgig.top) · [Report an issue](https://github.com/pixelgig/PixKey/issues)
+[![Latest version](https://img.shields.io/github/v/release/pixelgig/PixKey?label=Latest&style=flat-square&labelColor=080B24&color=00F5C4)](https://github.com/pixelgig/PixKey/releases/latest)
+[![Total release downloads](https://img.shields.io/github/downloads/pixelgig/PixKey/total?label=Downloads&style=flat-square&labelColor=080B24&color=83C5FF)](https://github.com/pixelgig/PixKey/releases)
+[![License](https://img.shields.io/github/license/pixelgig/PixKey?label=License&style=flat-square&labelColor=080B24&color=B8A6FF)](LICENSE)
+
+[![Download APK](https://img.shields.io/badge/Download_APK-00F5C4?style=for-the-badge&logo=android&logoColor=080B24)](https://github.com/pixelgig/PixKey/releases/latest)
+[![Visit website](https://img.shields.io/badge/Visit_Website-080B24?style=for-the-badge&logo=googlechrome&logoColor=00F5C4)](https://pixkey.pixelgig.top)
+
+[Features](#what-pixkey-can-do) · [Privacy](#privacy-and-recovery) · [Build from source](#build-from-source) · [Report an issue](https://github.com/pixelgig/PixKey/issues)
+
+</div>
+
+---
 
 ## Why we built PixKey
 
