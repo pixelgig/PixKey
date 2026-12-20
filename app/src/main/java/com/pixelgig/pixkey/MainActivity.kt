@@ -27,9 +27,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -57,6 +60,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.GridView
+import me.rerere.hugeicons.stroke.Key01
+import me.rerere.hugeicons.stroke.Message01
+import me.rerere.hugeicons.stroke.Refresh
+import me.rerere.hugeicons.stroke.SlidersHorizontal
 
 class MainActivity : FragmentActivity() {
     private lateinit var controller: PixController
@@ -330,10 +339,10 @@ fun MainShell(controller: PixController) {
     }
     val prefs = controller.prefs
     val tabs = listOf(
-        Triple("Dashboard", "▦", "Dashboard"),
-        Triple("Vault", "◆", "Vault"),
-        Triple("Playground", "▶", "Playground"),
-        Triple("Settings", "⚙", "Settings"),
+        Triple("Dashboard", HugeIcons.GridView, "Dashboard"),
+        Triple("Vault", HugeIcons.Key01, "Vault"),
+        Triple("Playground", HugeIcons.Message01, "Playground"),
+        Triple("Settings", HugeIcons.SlidersHorizontal, "Settings"),
     )
     BackHandler(enabled = tab != "Dashboard") {
         val backTarget = previousTab?.takeIf { it != tab }
@@ -355,33 +364,74 @@ fun MainShell(controller: PixController) {
                         modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PixLogo(34)
+                        PixLogo(28)
                         Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("PixKey", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text(
-                                "by PixelGig · ${if (controller.offline) "Offline · cached" else "Vault unlocked"}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (controller.offline) WarnAmber else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Text(
+                            "PixKey",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (controller.offline) {
+                            Badge("Offline", WarnAmber)
+                            Spacer(Modifier.width(8.dp))
                         }
-                        if (controller.refreshing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                        TextButton(onClick = { controller.lock() }) { Text("Lock") }
+                        if (controller.refreshing) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                IconButton(onClick = { controller.refreshAll() }) {
+                                    Icon(
+                                        imageVector = HugeIcons.Refresh,
+                                        contentDescription = "Refresh providers",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                        if (controller.prefs.lockEnabled) {
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = { controller.lock() }) { Text("Lock") }
+                        }
                     }
                 }
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                tabs.forEach { (name, glyph, desc) ->
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+            ) {
+                tabs.forEach { (name, iconVec, desc) ->
+                    val isSelected = tab == name
                     NavigationBarItem(
-                        selected = tab == name,
+                        selected = isSelected,
                         onClick = { tab = name },
                         icon = {
-                            Text(glyph, modifier = Modifier.semantics { contentDescription = desc }, style = MaterialTheme.typography.titleMedium)
+                            Icon(
+                                imageVector = iconVec,
+                                contentDescription = desc,
+                                modifier = Modifier.size(22.dp),
+                            )
                         },
-                        label = { if (prefs.navLabels) Text(name, style = MaterialTheme.typography.labelSmall) else Text(desc.take(1), modifier = Modifier.semantics { contentDescription = desc }) },
-                        alwaysShowLabel = true,
+                        label = {
+                            if (prefs.navLabels) {
+                                Text(name, style = MaterialTheme.typography.labelSmall, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
+                            }
+                        },
+                        alwaysShowLabel = prefs.navLabels,
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     )
                 }
             }

@@ -26,8 +26,8 @@ android {
         applicationId = "com.pixelgig.pixkey"
         minSdk = 30
         targetSdk = 37
-        versionCode = 206
-        versionName = "0.4.2"
+        versionCode = 207
+        versionName = "0.4.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

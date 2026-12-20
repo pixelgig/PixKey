@@ -1,6 +1,7 @@
 package com.pixelgig.pixkey
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -114,8 +116,6 @@ fun DashboardScreen(controller: PixController) {
                 controller = controller,
                 summary = summary,
                 rows = rows,
-                search = search,
-                onSearch = { search = it },
                 onAlerts = { alertsOpen = true },
             )
         }
@@ -141,17 +141,28 @@ fun DashboardScreen(controller: PixController) {
 
         for (section in visibleSections) {
             when (section) {
-                "budgets" -> item("budgets") {
-                    BudgetSection(
-                        controller = controller,
-                        summary = summary,
-                        window = window,
-                        onWindow = { window = it; prefs.budgetWindow = it },
-                        expanded = expandedBudget,
-                        onExpand = { expandedBudget = !expandedBudget },
-                        expandedBreakdown = expandedBreakdown,
-                        onExpandBreakdown = { expandedBreakdown = !expandedBreakdown },
-                    )
+                "budgets" -> {
+                    item("budgets") {
+                        BudgetSection(
+                            controller = controller,
+                            summary = summary,
+                            window = window,
+                            onWindow = { window = it; prefs.budgetWindow = it },
+                            expanded = expandedBudget,
+                            onExpand = { expandedBudget = !expandedBudget },
+                            expandedBreakdown = expandedBreakdown,
+                            onExpandBreakdown = { expandedBreakdown = !expandedBreakdown },
+                        )
+                    }
+                    if (controller.records.isNotEmpty()) {
+                        item("providersOverview") {
+                            ProvidersOverviewSection(
+                                controller = controller,
+                                detailsMap = detailsMap,
+                                summary = summary,
+                            )
+                        }
+                    }
                 }
                 "routing" -> item("routing") {
                     RoutingSection(controller, rows, metrics)
@@ -226,51 +237,127 @@ private fun DashboardHeader(
     controller: PixController,
     summary: BudgetSummary,
     rows: List<ModelRow>,
-    search: String,
-    onSearch: (String) -> Unit,
     onAlerts: () -> Unit,
 ) {
-    val prefs = controller.prefs
-    val providerCount = controller.records.map { it.provider.lowercase() }.distinct().size
-    val stale = controller.records.any { rec ->
-        val t = parseDetails(rec.details).lastRefresh
-        controller.offline || (t > 0 && System.currentTimeMillis() - t > 24 * 3600 * 1000L)
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Dashboard", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "$providerCount providers · ${controller.records.size} keys · ${rows.size} models",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "Last update: ${formatTimestamp(maxOf(controller.lastUpdate, controller.records.maxOfOrNull { parseDetails(it.details).lastRefresh } ?: 0L))}" + if (stale) " · stale" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (stale) WarnAmber else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Button(onClick = { controller.refreshAll() }, enabled = !controller.refreshing && controller.records.isNotEmpty()) {
-                Text(if (controller.refreshing) "Refreshing…" else "Refresh")
-            }
-            TextButton(onClick = onAlerts) {
-                Text("Alerts" + if (summary.alerts.isNotEmpty()) " (${summary.alerts.size})" else "")
-            }
-        }
-        OutlinedTextField(
-            value = search,
-            onValueChange = onSearch,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search models or providers") },
-            singleLine = true,
-            leadingIcon = { Text("⌕", style = MaterialTheme.typography.titleMedium) },
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            "Dashboard",
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
         )
-        if (controller.lastRefreshNote.isNotBlank()) {
-            Text(controller.lastRefreshNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (summary.alerts.isNotEmpty()) {
+            TextButton(onClick = onAlerts) {
+                Badge("${summary.alerts.size} alerts", WarnAmber)
+            }
         }
-        if (prefs.localMetrics) {
-            Text("Routing scores come from opt-in local playground metrics with sample counts. Unknown scores stay unknown.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ProvidersOverviewSection(
+    controller: PixController,
+    detailsMap: Map<String, CredentialDetails>,
+    summary: BudgetSummary,
+) {
+    val grouped = remember(controller.records, detailsMap) {
+        controller.records
+            .groupBy { it.provider.ifBlank { "Provider" } }
+            .entries
+            .map { (providerName, creds) ->
+                val modelCount = creds.flatMap { rec ->
+                    val d = detailsMap[rec.id]
+                    (d?.models.orEmpty() + rec.modelIds.split(',', '\n').map { it.trim() })
+                        .filter { it.isNotBlank() }
+                }.distinct().size
+                val anyHealthy = creds.any { detailsMap[it.id]?.statusKind == "ok" }
+                val anyIssue = creds.any {
+                    val k = detailsMap[it.id]?.statusKind.orEmpty()
+                    k == "rejected" || k == "denied" || k == "outage" || k == "throttled"
+                }
+                val anyEnabled = creds.any { it.enabled }
+                val color = providerColor(providerName)
+                val line = summary.lines.firstOrNull { it.provider.equals(providerName, ignoreCase = true) }
+                val rightText = when {
+                    line?.remaining != null -> "${fmtNumber(line.remaining)} left"
+                    !anyEnabled -> "Disabled"
+                    anyIssue -> "Check key"
+                    anyHealthy -> "Healthy"
+                    else -> "${creds.size} key${if (creds.size == 1) "" else "s"}"
+                }
+                val rightColor = when {
+                    line?.remaining != null && line.remaining <= 0 -> ErrorRed
+                    anyIssue -> WarnAmber
+                    line?.remaining != null -> color
+                    anyHealthy -> OkGreen
+                    else -> null
+                }
+                Triple(providerName, modelCount, Triple(color, rightText, rightColor))
+            }
+            .sortedByDescending { it.second }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Providers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { controller.requestedTab = "Vault" }) {
+                Text("Manage", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        grouped.forEachIndexed { idx, (providerName, modelCount, visual) ->
+            val (color, rightText, rightColor) = visual
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { controller.requestedTab = "Vault" }
+                    .padding(vertical = 10.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = providerName.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = color,
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        providerName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "$modelCount model${if (modelCount == 1) "" else "s"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    rightText,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = rightColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (idx < grouped.lastIndex) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            }
         }
     }
 }
@@ -288,91 +375,120 @@ private fun BudgetSection(
     onExpandBreakdown: () -> Unit,
 ) {
     val now = System.currentTimeMillis()
+    var windowMenuOpen by remember { mutableStateOf(false) }
+    val activeWindow = BudgetWindow.entries.firstOrNull { it.key.equals(window, true) } ?: BudgetWindow.DAILY
     PixCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text("Token budget", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BudgetWindow.entries.forEach { w ->
-                        PillButton(w.label, window.equals(w.key, true), { onWindow(w.key) })
+                Box {
+                    TextButton(onClick = { windowMenuOpen = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                        Text(
+                            "${activeWindow.label} ▾",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = windowMenuOpen, onDismissRequest = { windowMenuOpen = false }) {
+                        BudgetWindow.entries.forEach { w ->
+                            DropdownMenuItem(
+                                text = { Text(w.label) },
+                                onClick = {
+                                    windowMenuOpen = false
+                                    onWindow(w.key)
+                                },
+                            )
+                        }
                     }
                 }
             }
             val tokens = summary.units.firstOrNull { it.unit == "tokens" } ?: summary.units.firstOrNull()
             if (tokens == null) {
-                Text("No ${window.lowercase()} quota recorded yet.", style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    "Add quotas in Vault or Refresh a key with a supported live balance. Measured app usage is shown separately and never fills an unknown quota.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            fmtNumber(summary.measuredTokens.toDouble()),
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            "tokens used",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 5.dp),
+                        )
+                    }
+                    Text(
+                        "Add quotas in Vault or refresh a key to track limits.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
                 val remaining = tokens.remaining
-                val unitName = if (tokens.unit == "tokens") "tokens" else tokens.unit
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        if (remaining != null) fmtNumber(remaining) else "Unknown",
+                        if (remaining != null) fmtNumber(remaining) else fmtNumber(tokens.used ?: 0.0),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (remaining != null && remaining <= 0) ErrorRed else MaterialTheme.colorScheme.primary,
+                        color = if (remaining != null && remaining <= 0) ErrorRed else MaterialTheme.colorScheme.onSurface,
                     )
-                    Text("$unitName remaining", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                    Text(
+                        if (remaining != null) "/ ${formatTokens(tokens.total)} left" else "used",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 5.dp),
+                    )
                 }
-                Text(
-                    buildString {
-                        append("Used ").append(formatTokens(tokens.used))
-                        append(" of ").append(formatTokens(tokens.total))
-                        append(" · ").append(formatPercent(tokens.percentUsed)).append(" used")
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
                 val segs = summary.segments.map { providerColor(it.provider) to it.fraction }
                 SegmentedBudgetBar(segments = segs)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    summary.segments.forEach { seg ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Dot(providerColor(seg.provider))
-                            Text("${seg.provider} ${(seg.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                if (summary.segments.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        summary.segments.forEach { seg ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Dot(providerColor(seg.provider))
+                                Text(seg.provider, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
-                Text(
-                    "Resets ${formatCountdown(summary.resetsAt - now)} · ${formatTimestamp(summary.resetsAt)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "Coverage: ${summary.knownCount} known · ${summary.unknownCount} unknown of ${summary.poolCount} pool(s). Missing data is never counted as zero. Shared pools are counted once.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (summary.unknownCount > 0) WarnAmber else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (summary.units.size > 1) {
-                    Text("Other units are listed separately and never added to tokens:", style = MaterialTheme.typography.labelSmall)
-                    summary.units.filter { it !== tokens }.forEach { u ->
-                        Text("${u.unit}: used ${formatTokens(u.used)} of ${formatTokens(u.total)} (${u.unknownCount} unknown)", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            summary.currencyBalances.forEach { bal ->
-                HorizontalDivider()
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${bal.label} · ${bal.currency} balance", style = MaterialTheme.typography.bodyMedium)
-                        Text("${sourceLabel(bal.source)} · ${formatTimestamp(bal.updatedAt)} · account-wide", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(fmtMoney(bal.amount, bal.currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            HorizontalDivider()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text("Measured app usage", style = MaterialTheme.typography.titleSmall)
-                    Text("${fmtNumber(summary.measuredTokens.toDouble())} tokens in this window · from PixKey chat history and tests", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Measured app usage is separate from account-wide quotas.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = onExpand) { Text(if (expanded) "Hide providers" else "Providers") }
             }
             if (expanded) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                if (tokens != null) {
+                    Text(
+                        "Used ${formatTokens(tokens.used)} of ${formatTokens(tokens.total)} · ${formatPercent(tokens.percentUsed)} · resets ${formatCountdown(summary.resetsAt - now)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "Coverage: ${summary.knownCount} known · ${summary.unknownCount} unknown of ${summary.poolCount} pool(s).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (summary.unknownCount > 0) WarnAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                summary.currencyBalances.forEach { bal ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${bal.label} · ${bal.currency} balance", style = MaterialTheme.typography.bodyMedium)
+                            Text("${sourceLabel(bal.source)} · ${formatTimestamp(bal.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(fmtMoney(bal.amount, bal.currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Text(
+                    "Measured app usage: ${fmtNumber(summary.measuredTokens.toDouble())} tokens in this window",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 for (line in summary.lines) {
                     Column(
                         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(10.dp),

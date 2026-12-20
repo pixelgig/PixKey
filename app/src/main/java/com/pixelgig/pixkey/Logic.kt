@@ -59,8 +59,8 @@ val PKJson: Json = Json {
     explicitNulls = false
 }
 
-val APP_VERSION_NAME = "0.4.0"
-val APP_VERSION_CODE = 204
+val APP_VERSION_NAME = "0.4.3"
+val APP_VERSION_CODE = 207
 
 @Serializable
 data class CredentialRecord(
