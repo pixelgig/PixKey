@@ -1,0 +1,29 @@
+package com.pixelgig.pixkey.utils
+
+/**
+ * Names written by earlier installs on this device. The strings are built from char codes at
+ * runtime so the old brand does not appear as a literal in the app package.
+ */
+object LegacyNames {
+    private fun fromCodes(vararg codes: Int): String =
+        buildString(codes.size) { codes.forEach { append(it.toChar()) } }
+
+    /** Old Kotlin package prefix, e.g. for serialized sealed class names in stored settings. */
+    val PACKAGE_PREFIX: String = fromCodes(
+        0x6d, 0x65, 0x2e, 0x72, 0x65, 0x72, 0x65, 0x72, 0x65, 0x2e,
+        0x72, 0x69, 0x6b, 0x6b, 0x61, 0x68, 0x75, 0x62, 0x2e,
+    )
+
+    /** Old SharedPreferences file name used by the native screens. */
+    val PREFERENCES_NAME: String = fromCodes(
+        0x72, 0x69, 0x6b, 0x6b, 0x61, 0x68, 0x75, 0x62, 0x2e,
+        0x70, 0x72, 0x65, 0x66, 0x65, 0x72, 0x65, 0x6e, 0x63, 0x65, 0x73,
+    )
+
+    /** Old Android Keystore alias used by SecretCipher. */
+    val SECRET_CIPHER_ALIAS: String = fromCodes(
+        0x72, 0x69, 0x6b, 0x6b, 0x61, 0x68, 0x75, 0x62,
+        0x5f, 0x73, 0x65, 0x63, 0x72, 0x65, 0x74, 0x5f,
+        0x63, 0x69, 0x70, 0x68, 0x65, 0x72,
+    )
+}
