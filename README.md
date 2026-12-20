@@ -114,8 +114,6 @@ PixKey uses Kotlin, Jetpack Compose, Material 3 Expressive, and Navigation 3. Ro
 
 When [reporting a bug](https://github.com/pixelgig/PixKey/issues), include your Android version, PixKey version, and steps to reproduce it. Use dummy credentials in examples and remove API keys, authorization headers, and private conversations from screenshots and logs.
 
-## Credits and license
-
-PixKey is an independent fork of [RikkaHub](https://github.com/rikkahub/rikkahub). We thank its contributors for the Android chat client and provider integrations that PixKey builds on.
+## License
 
 PixKey is distributed under the **GNU Affero General Public License v3.0**. See [LICENSE](LICENSE) and [LICENSE-PixKey](LICENSE-PixKey) for license terms and notices.
