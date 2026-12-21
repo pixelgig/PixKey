@@ -12,6 +12,7 @@ Open source · Built by [PixelGig](https://pixkey.pixelgig.top)
 [![License](https://img.shields.io/github/license/pixelgig/PixKey?label=License&style=flat-square&labelColor=080B24&color=B8A6FF)](LICENSE)
 
 [![Download APK](https://img.shields.io/badge/Download_APK-00F5C4?style=for-the-badge&logo=android&logoColor=080B24)](https://github.com/pixelgig/PixKey/releases/latest)
+[![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=pixkey)
 [![Visit website](https://img.shields.io/badge/Visit_Website-080B24?style=for-the-badge&logo=googlechrome&logoColor=00F5C4)](https://pixkey.pixelgig.top)
 
 [Features](#what-pixkey-can-do) · [Privacy](#privacy-and-recovery) · [Build from source](#build-from-source) · [Report an issue](https://github.com/pixelgig/PixKey/issues)
